@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info:
+  title: Weather-Aware Truck Routing API
+  version: 0.1.0
+paths:
+  /api/v1/health/:
+    get:
+      operationId: health
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+components:
+  schemas:
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+        version:
+          type: string
+      required:
+      - status
+      - version
