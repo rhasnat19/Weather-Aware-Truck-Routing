@@ -8,7 +8,6 @@ dependencies = [
     "django-environ>=0.14.0",
     "djangorestframework>=3.18.3",
     "drf-spectacular>=0.30.0",
-    "gunicorn>=27.0.1",
     "httpx>=0.29.0",
 ]
 
@@ -50,5 +49,5 @@ exclude = ["^\\.venv/", "/migrations/"]
 django_settings_module = "config.settings"
 
 [[tool.mypy.overrides]]
-module = ["environ", "gunicorn.*"]
+module = ["environ"]
 ignore_missing_imports = true
