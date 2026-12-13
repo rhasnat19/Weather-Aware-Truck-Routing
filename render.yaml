@@ -1,0 +1,66 @@
+# Render Blueprint: the API and the static frontend. Reference: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: weather-truck-planner-api
+    runtime: python
+    # Stated because an omitted plan creates a paid instance.
+    plan: free
+    region: virginia
+    rootDir: backend
+    buildCommand: uv sync --locked --no-dev
+    # Plain words only: Render does not document running this through a shell.
+    # One process, because the forecast cache and the throttle counters live in its memory.
+    startCommand: uv run --no-sync gunicorn -c gunicorn_conf.py config.wsgi --workers 1 --threads 8
+    healthCheckPath: /api/v1/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.18"
+      - key: UV_VERSION
+        value: "0.11.3"
+      - key: DJANGO_PRODUCTION
+        value: "true"
+      - key: DJANGO_DEBUG
+        value: "false"
+      # Typed into the Render dashboard, never stored here.
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: TOMTOM_API_KEY
+        sync: false
+      # This service's public address; Render's health check sends it as the Host too.
+      - key: DJANGO_ALLOWED_HOSTS
+        value: weather-truck-planner-api.onrender.com
+      # The frontend's address; the browser calls the API cross-origin.
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://weather-truck-planner.onrender.com
+      # Proxy hops trusted when reading the visitor's address for throttling.
+      - key: API_NUM_PROXIES
+        value: "1"
+
+  - type: web
+    name: weather-truck-planner
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.0"
+      # The build command installs from the lockfile itself.
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: VITE_API_BASE_URL
+        value: https://weather-truck-planner-api.onrender.com
+    headers:
+      # style-src allows inline styles because the UI library injects its styles at runtime.
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://weather-truck-planner-api.onrender.com https://tiles.openfreemap.org; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: DENY

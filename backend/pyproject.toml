@@ -50,5 +50,5 @@ exclude = ["^\\.venv/", "/migrations/"]
 django_settings_module = "config.settings"
 
 [[tool.mypy.overrides]]
-module = ["environ"]
+module = ["environ", "gunicorn.*"]
 ignore_missing_imports = true
