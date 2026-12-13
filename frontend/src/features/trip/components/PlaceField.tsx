@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Autocomplete from '@mui/material/Autocomplete'
 import InputAdornment from '@mui/material/InputAdornment'
 import TextField from '@mui/material/TextField'
@@ -12,6 +12,10 @@ import { TripIcon } from './TripIcon'
 
 export const MIN_SEARCH_LENGTH = 3
 export const SEARCH_DEBOUNCE_MS = 300
+// A search normally answers in about a second, so a longer wait suggests the host is waking up.
+export const SLOW_SEARCH_NOTICE_AFTER_MS = 4_000
+export const SLOW_SEARCH_NOTICE =
+  'Still searching. The server may be waking up, which can take up to a minute.'
 
 export interface PlaceFieldProps {
   id: string
@@ -29,6 +33,24 @@ export interface PlaceFieldProps {
 const keepAll = (options: PlaceSuggestion[]) => options
 const optionLabel = (option: PlaceSuggestion) => option.label
 const optionKey = (option: PlaceSuggestion) => `${option.label}|${option.lat}|${option.lon}`
+
+interface SearchingTextProps {
+  /** The term being searched, or null before its request goes out. */
+  term: string | null
+}
+
+/** The list's loading text; the Autocomplete mounts it only while loading, so each wait starts fresh. */
+function SearchingText({ term }: SearchingTextProps) {
+  const [wait, setWait] = useState({ term, slow: false })
+  // Reset here rather than by key: a remount would re-announce the text in the list's status region.
+  if (wait.term !== term) setWait({ term, slow: false })
+  useEffect(() => {
+    if (term === null) return
+    const timer = setTimeout(() => setWait({ term, slow: true }), SLOW_SEARCH_NOTICE_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [term])
+  return wait.slow ? SLOW_SEARCH_NOTICE : 'Searching…'
+}
 
 /** A place search over GET /api/v1/places/; the driver must pick a suggestion. */
 export function PlaceField({
@@ -85,7 +107,7 @@ export function PlaceField({
       clearOnBlur={false}
       forcePopupIcon={false}
       loading={loading}
-      loadingText="Searching…"
+      loadingText={<SearchingText term={term} />}
       noOptionsText={noOptionsText}
       renderInput={(params) => (
         <TextField

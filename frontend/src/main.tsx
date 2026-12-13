@@ -6,6 +6,7 @@ import CssBaseline from '@mui/material/CssBaseline'
 import { ThemeProvider } from '@mui/material/styles'
 import { QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
+import { registerPlaceSearchRetry } from './features/trip/api/placeSearch'
 import { createQueryClient } from './lib/queryClient'
 import { theme } from './theme'
 
@@ -13,6 +14,8 @@ const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root element to render into.')
 
 const queryClient = createQueryClient()
+// Registered here because the shared lib/ must not import a feature.
+registerPlaceSearchRetry(queryClient)
 
 createRoot(container, {
   onUncaughtError: (error, info) => {

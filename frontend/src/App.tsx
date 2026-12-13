@@ -3,6 +3,7 @@ import Box from '@mui/material/Box'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ApiFieldErrors } from './api/errors'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { healthOptions } from './features/health/api/health'
 import { HealthChip } from './features/health/components/HealthChip'
 import { MapLoading } from './features/map/components/MapLoading'
 import { MapUnavailable } from './features/map/components/MapUnavailable'
@@ -25,7 +26,7 @@ const PlannerScreen = lazy(() =>
 )
 const RouteMap = lazy(() => importRouteMap().then((module) => ({ default: module.RouteMap })))
 
-// Warm-up only: if it fails, rendering the lazy component reports the failure.
+// Warm-up only: if it fails, whatever uses the result reports the failure.
 function preload(load: () => Promise<unknown>): void {
   load().catch(() => undefined)
 }
@@ -59,6 +60,11 @@ export default function App() {
   useEffect(() => {
     preload(importPlannerScreen)
   }, [])
+
+  // A sleeping API starts waking before the first place search; the planner's HealthChip reuses the answer.
+  useEffect(() => {
+    preload(() => queryClient.query(healthOptions))
+  }, [queryClient])
 
   if (state.screen === 'planner') {
     return (
