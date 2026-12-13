@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
+from pytest_django import Settings
 
 from apps.routing.domain.geometry import LatLon
 from apps.routing.exceptions import ProviderBadResponseError, ProviderUnavailableError
@@ -80,6 +81,32 @@ def test_request_asks_for_the_five_variables_in_mph_and_inches_for_the_window() 
     assert (params["timezone"], params["timeformat"]) == ("GMT", "unixtime")
     assert (params["start_hour"], params["end_hour"]) == ("2026-12-12T23:00", "2026-12-13T02:00")
     assert "key" not in params
+
+
+def test_a_relay_address_moves_the_request_but_keeps_its_query(settings: Settings) -> None:
+    provider = ScriptedProvider(
+        raw_reply(200, fixture_text(THREE)), raw_reply(200, fixture_text(THREE))
+    )
+    weather = OpenMeteoForecast(
+        transport=provider.transport, sleep=SleepRecorder(), clock=lambda: NOW
+    )
+    weather.hourly(places=[DALLAS, CHICAGO, DULUTH], start=START, hours=4)
+    settings.OPEN_METEO_FORECAST_URL = "https://relay.example/v1/forecast"
+
+    weather.hourly(places=[DALLAS, CHICAGO, DULUTH], start=START, hours=4)
+
+    direct, relayed = provider.requests
+    assert (direct.url.scheme, direct.url.host, direct.url.path) == (
+        "https",
+        "api.open-meteo.com",
+        "/v1/forecast",
+    )
+    assert (relayed.url.scheme, relayed.url.host, relayed.url.path) == (
+        "https",
+        "relay.example",
+        "/v1/forecast",
+    )
+    assert relayed.url.query == direct.url.query
 
 
 def test_weather_reads_for_10_s_and_connects_for_3_s() -> None:

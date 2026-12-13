@@ -28,6 +28,12 @@ def _fake_provider_keys(settings: Settings) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _default_forecast_url(settings: Settings) -> None:
+    # A relay set in the local env file would otherwise move every forecast request under test.
+    settings.OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+
+
+@pytest.fixture(autouse=True)
 def _block_network(monkeypatch: pytest.MonkeyPatch) -> None:
     def refuse(*args: object, **kwargs: object) -> NoReturn:
         raise RuntimeError("Network access is blocked in tests; use a fake provider.")

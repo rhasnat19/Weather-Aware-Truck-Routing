@@ -129,3 +129,59 @@ def test_the_app_version_falls_back_to_the_short_deployed_commit_then_dev(
 
     assert result.returncode == 0, result.stderr
     assert result.stdout == version + "\n"
+
+
+# Each refused value carries "marker" so a test can tell if the error repeated it.
+REFUSED_FORECAST_URLS = {
+    "plain-http": "http://marker.example/v1/forecast",
+    "query": "https://marker.example/v1/forecast?x=1",
+    "fragment": "https://marker.example/v1/forecast#f",
+    "user-info": "https://user:pw@marker.example/v1/forecast",
+    "no-host": "https:///marker/v1/forecast",
+    "bad-port": "https://marker.example:abc/v1/forecast",
+    "tab": "https://marker.example/v1/\tforecast",
+    "bare-question-mark": "https://marker.example/v1/forecast?",
+    "bare-hash": "https://marker.example/v1/forecast#",
+    "empty-user-info": "https://@marker.example/v1/forecast",
+    "port-zero": "https://marker.example:0/v1/forecast",
+    "inner-space": "https://marker.example/v1/ forecast",
+}
+
+
+@pytest.mark.parametrize("base", [DEVELOPMENT_ENV, PRODUCTION_ENV], ids=["dev", "prod"])
+@pytest.mark.parametrize("value", REFUSED_FORECAST_URLS.values(), ids=list(REFUSED_FORECAST_URLS))
+def test_a_forecast_url_that_is_not_plain_https_is_refused_without_echoing_it(
+    base: dict[str, str], value: str
+) -> None:
+    result = _run(
+        "-c", "import config.settings", base=base, overrides={"OPEN_METEO_FORECAST_URL": value}
+    )
+
+    assert result.returncode != 0
+    assert "ImproperlyConfigured" in result.stderr
+    assert "OPEN_METEO_FORECAST_URL must be https" in result.stderr
+    assert "marker" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("overrides", "url"),
+    [
+        ({}, "https://api.open-meteo.com/v1/forecast"),
+        ({"OPEN_METEO_FORECAST_URL": ""}, "https://api.open-meteo.com/v1/forecast"),
+        ({"OPEN_METEO_FORECAST_URL": "  "}, "https://api.open-meteo.com/v1/forecast"),
+        (
+            {"OPEN_METEO_FORECAST_URL": "https://relay.example/v1/forecast"},
+            "https://relay.example/v1/forecast",
+        ),
+    ],
+    ids=["unset", "empty", "blank", "relay"],
+)
+def test_the_forecast_url_defaults_to_open_meteo_and_takes_a_relay(
+    overrides: dict[str, str], url: str
+) -> None:
+    script = "import config.settings as s; print(s.OPEN_METEO_FORECAST_URL)"
+
+    result = _run("-c", script, base=DEVELOPMENT_ENV, overrides=overrides)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == url + "\n"
