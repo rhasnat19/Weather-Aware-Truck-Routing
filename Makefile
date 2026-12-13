@@ -3,7 +3,7 @@ BACKEND := uv --directory backend run
 FRONTEND := npm --prefix frontend run
 
 .PHONY: help setup dev dev-backend dev-frontend test test-backend test-frontend \
-	lint fmt typecheck build check api-types
+	lint fmt typecheck build check api-types api-fixtures secrets-scan
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -49,8 +49,14 @@ typecheck: ## mypy (strict) and tsc
 build: ## Production build of the frontend
 	$(FRONTEND) build
 
-check: lint typecheck test build ## Every quality gate CI runs
+check: lint typecheck test build secrets-scan ## Every gate CI runs except the API-contract check
 
 api-types: ## Regenerate OpenAPI schema and frontend TS types from Django
 	$(BACKEND) python manage.py spectacular --validate --fail-on-warn --file ../frontend/src/api/openapi.yaml
 	$(FRONTEND) gen:api
+
+api-fixtures: ## Rewrite the frontend's sample-plan fixtures from the backend serializers
+	$(BACKEND) pytest apps/routing/tests/test_frontend_fixtures.py --update-fixtures
+
+secrets-scan: ## Fail if a key-shaped string sits in tracked or untracked files
+	@sh scripts/secrets-scan.sh

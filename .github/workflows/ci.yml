@@ -23,6 +23,7 @@ jobs:
       - run: uv --directory backend run ruff format --check .
       - run: uv --directory backend run mypy .
       - run: uv --directory backend run pytest
+      - run: make secrets-scan
 
   frontend:
     runs-on: ubuntu-latest
