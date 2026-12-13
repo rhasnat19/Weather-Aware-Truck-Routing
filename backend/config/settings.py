@@ -16,7 +16,10 @@ DEBUG = env.bool("DJANGO_DEBUG", default=False)
 PRODUCTION = env.bool("DJANGO_PRODUCTION", default=False)
 SECRET_KEY = env.str("DJANGO_SECRET_KEY", default="django-insecure-local-dev-only")
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
-APP_VERSION = env.str("APP_VERSION", default="dev")
+# Render gives the full commit id; the status chip shows the short form.
+APP_VERSION: str = (
+    env.str("APP_VERSION", default="") or env.str("RENDER_GIT_COMMIT", default="")[:7] or "dev"
+)
 
 INSTALLED_APPS = [
     "django.contrib.auth",

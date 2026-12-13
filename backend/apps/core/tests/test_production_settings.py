@@ -23,6 +23,8 @@ PRODUCTION_ENV = {
     "API_NUM_PROXIES": "1",
     "DJANGO_LOG_LEVEL": "WARNING",
 }
+# A full 40-character commit id, as Render gives it; its first seven characters are the short id.
+DEPLOYED_COMMIT = "abc1234" + "0" * 33
 
 
 def _run(
@@ -102,3 +104,28 @@ def test_the_default_throttle_rates() -> None:
         "route-plan-daily": "100/day",
         "place-search-daily": "300/day",
     }
+
+
+@pytest.mark.parametrize(
+    ("overrides", "version"),
+    [
+        (
+            {"APP_VERSION": "release-2026-12", "RENDER_GIT_COMMIT": DEPLOYED_COMMIT},
+            "release-2026-12",
+        ),
+        ({"RENDER_GIT_COMMIT": DEPLOYED_COMMIT}, "abc1234"),
+        ({"APP_VERSION": "", "RENDER_GIT_COMMIT": DEPLOYED_COMMIT}, "abc1234"),
+        ({}, "dev"),
+        ({"APP_VERSION": "", "RENDER_GIT_COMMIT": ""}, "dev"),
+    ],
+    ids=["explicit-whole", "deployed-commit-short", "empty-explicit", "neither", "both-empty"],
+)
+def test_the_app_version_falls_back_to_the_short_deployed_commit_then_dev(
+    overrides: dict[str, str], version: str
+) -> None:
+    script = "import config.settings as s; print(s.APP_VERSION)"
+
+    result = _run("-c", script, base=DEVELOPMENT_ENV, overrides=overrides)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == version + "\n"
