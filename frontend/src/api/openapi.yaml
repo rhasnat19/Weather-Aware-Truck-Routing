@@ -17,8 +17,255 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/v1/places/:
+    get:
+      operationId: search_places
+      summary: Suggest places matching the typed text
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+          minLength: 3
+          maxLength: 80
+        description: Place name or address, 3 to 80 characters after trimming; no
+          control characters. Searches the US, Canada and Mexico.
+        required: true
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceSearchResults'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/routes/plan/:
+    post:
+      operationId: plan_routes
+      summary: Plan up to three truck routes and rank them by weather risk
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutePlanRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutePlan'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
 components:
   schemas:
+    Attribution:
+      type: object
+      properties:
+        label:
+          type: string
+          description: Credit text to show under the map.
+        url:
+          type: string
+          format: uri
+          description: Link for the credit.
+      required:
+      - label
+      - url
+    Checkpoint:
+      type: object
+      properties:
+        mile:
+          type: number
+          format: double
+          description: Distance from the origin along the route, in miles.
+        lat:
+          type: number
+          format: double
+          description: Latitude in decimal degrees (WGS84), 5 decimals.
+        lon:
+          type: number
+          format: double
+          description: Longitude in decimal degrees (WGS84), 5 decimals.
+        eta:
+          type: string
+          format: date-time
+          description: Departure plus the routing provider's drive time to this point
+            (no rest breaks), ISO 8601 UTC.
+        place:
+          allOf:
+          - $ref: '#/components/schemas/NearbyPlace'
+          nullable: true
+          description: Nearest known town; null if unknown.
+        span_start_mile:
+          type: number
+          format: double
+          description: Start of the stretch this checkpoint stands for (halfway back
+            to the previous checkpoint), in miles. Spans tile [0, distance_miles]
+            with no gap or overlap.
+        span_end_mile:
+          type: number
+          format: double
+          description: End of the stretch (halfway on to the next checkpoint), in
+            miles.
+        geometry_start:
+          type: integer
+          minimum: 0
+          description: Inclusive index into the route's geometry where the stretch
+            starts; 0 for the first checkpoint, and equal to the previous checkpoint's
+            geometry_end. geometry.slice(geometry_start, geometry_end + 1) is the
+            stretch's line.
+        geometry_end:
+          type: integer
+          minimum: 1
+          description: Inclusive index into the route's geometry where the stretch
+            ends; len(geometry) - 1 for the last checkpoint. Every stretch has at
+            least two points.
+        weather:
+          allOf:
+          - $ref: '#/components/schemas/Weather'
+          nullable: true
+          description: Forecast for the hour the truck arrives; null = no forecast.
+        risk_level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevel'
+          nullable: true
+          description: |-
+            Worst of wind, rain and snow, then the load rules; null = no forecast.
+
+            * `low` - Low
+            * `moderate` - Moderate
+            * `high` - High
+            * `severe` - Severe
+            * `no_travel` - No travel
+        reason:
+          type: string
+          description: One display sentence for the level, e.g. Wind in High band.
+      required:
+      - eta
+      - geometry_end
+      - geometry_start
+      - lat
+      - lon
+      - mile
+      - place
+      - reason
+      - risk_level
+      - span_end_mile
+      - span_start_mile
+      - weather
+    CheckpointInterval:
+      enum:
+      - 10
+      - 25
+      - 50
+      type: integer
+      description: |-
+        * `10` - 10 miles
+        * `25` - 25 miles
+        * `50` - 50 miles
+    DecidedBy:
+      enum:
+      - no_travel_miles
+      - severe_miles
+      - high_miles
+      - average_risk
+      - travel_time
+      - provider_order
+      type: string
+      description: |-
+        * `no_travel_miles` - No travel miles
+        * `severe_miles` - Severe miles
+        * `high_miles` - High miles
+        * `average_risk` - Average risk
+        * `travel_time` - Travel time
+        * `provider_order` - Provider order
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+          description: 'Stable error code. From this API: validation_error, no_route_found,
+            trip_too_long, throttled, provider_bad_response, provider_unavailable,
+            routing_timeout, server_error. From Django and Django REST framework:
+            bad_request, not_found, method_not_allowed, not_acceptable, unsupported_media_type,
+            parse_error.'
+        message:
+          type: string
+          description: Fixed text for the code. Never carries a provider reply, exception
+            text or URL.
+        fields:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          description: Dotted field path to its messages, e.g. origin.lat; non_field_errors
+            for cross-field checks. Always present; {} unless code is validation_error.
+      required:
+      - code
+      - fields
+      - message
     Health:
       type: object
       properties:
@@ -29,3 +276,527 @@ components:
       required:
       - status
       - version
+    HeatCell:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+          description: Cell centre latitude on the lattice, 5 decimals.
+        lon:
+          type: number
+          format: double
+          description: Cell centre longitude on the lattice, 5 decimals.
+        fade:
+          type: number
+          format: double
+          description: 'Weight in (0, 1]: 1 within 30 miles of a route, falling towards
+            50 miles.'
+        levels:
+          type: array
+          items:
+            type: integer
+            maximum: 4
+            minimum: 0
+            nullable: true
+          description: 'One entry per slider hour 0-48: 0 low, 1 moderate, 2 high,
+            3 severe, 4 no_travel, already classified for the planned load; null =
+            no forecast.'
+          maxItems: 49
+          minItems: 49
+      required:
+      - fade
+      - lat
+      - levels
+      - lon
+    Heatmap:
+      type: object
+      properties:
+        available_hours:
+          type: integer
+          maximum: 49
+          minimum: 0
+          description: One past the last slider hour for which any cell has a level;
+            0 if none has. From that hour on no cell has a forecast, either because
+            the hour is past the forecast horizon or because the cell forecasts could
+            not be fetched. Earlier hours can still have cells with a null level.
+        cell_spacing_deg:
+          type: number
+          format: double
+          description: 'Lattice step in degrees: 0.25, 0.5, 0.75 or 1.0.'
+        cells:
+          type: array
+          items:
+            $ref: '#/components/schemas/HeatCell'
+          description: Corridor cells, at most 150.
+      required:
+      - available_hours
+      - cell_spacing_deg
+      - cells
+    LatLonRequest:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+          description: Latitude in decimal degrees (WGS84), -90 to 90.
+        lon:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+          description: Longitude in decimal degrees (WGS84), -180 to 180.
+      required:
+      - lat
+      - lon
+    MilesByLevel:
+      type: object
+      properties:
+        low:
+          type: number
+          format: double
+          description: Miles at Low, rounded to 0.1; a stretch that exists reports
+            at least 0.1.
+        moderate:
+          type: number
+          format: double
+          description: Miles at Moderate, rounded to 0.1; a stretch that exists reports
+            at least 0.1.
+        high:
+          type: number
+          format: double
+          description: Miles at High, rounded to 0.1; a stretch that exists reports
+            at least 0.1.
+        severe:
+          type: number
+          format: double
+          description: Miles at Severe, rounded to 0.1; a stretch that exists reports
+            at least 0.1.
+        no_travel:
+          type: number
+          format: double
+          description: Miles at No Travel, rounded to 0.1; a stretch that exists reports
+            at least 0.1.
+        unknown:
+          type: number
+          format: double
+          description: Miles with no forecast, rounded to 0.1; a stretch that exists
+            reports at least 0.1.
+      required:
+      - high
+      - low
+      - moderate
+      - no_travel
+      - severe
+      - unknown
+    NearbyPlace:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Nearest known town, e.g. Springfield, IL.
+        distance_miles:
+          type: number
+          format: double
+          description: Straight-line distance to that town, in miles.
+      required:
+      - distance_miles
+      - name
+    PlaceSearchResults:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaceSuggestion'
+          description: At most 5 suggestions, best first.
+      required:
+      - results
+    PlaceSuggestion:
+      type: object
+      properties:
+        label:
+          type: string
+          description: Display label, e.g. Dallas, TX, United States.
+        lat:
+          type: number
+          format: double
+          description: Latitude in decimal degrees (WGS84), 5 decimals.
+        lon:
+          type: number
+          format: double
+          description: Longitude in decimal degrees (WGS84), 5 decimals.
+      required:
+      - label
+      - lat
+      - lon
+    Recommendation:
+      type: object
+      properties:
+        route_id:
+          type: string
+          description: The rank-1 route.
+        status:
+          allOf:
+          - $ref: '#/components/schemas/RecommendationStatus'
+          description: |-
+            no_clear_route when the best route still has No Travel miles; else provisional when it has miles with no forecast; else recommended.
+
+            * `recommended` - Recommended
+            * `provisional` - Provisional
+            * `no_clear_route` - No clear route
+        decided_by:
+          allOf:
+          - $ref: '#/components/schemas/DecidedBy'
+          nullable: true
+          description: |-
+            First ranking criterion on which the top two routes differ; null when there is only one route.
+
+            * `no_travel_miles` - No travel miles
+            * `severe_miles` - Severe miles
+            * `high_miles` - High miles
+            * `average_risk` - Average risk
+            * `travel_time` - Travel time
+            * `provider_order` - Provider order
+        winner_value:
+          type: number
+          format: double
+          nullable: true
+          description: 'The rank-1 route''s value on decided_by: miles for *_miles,
+            the 0-4 average for average_risk, seconds for travel_time, 1-based position
+            for provider_order. Null only when there is one route.'
+        runner_up_value:
+          type: number
+          format: double
+          nullable: true
+          description: The rank-2 route's value on decided_by, in the same units.
+            Null when there is one route, or when decided_by is average_risk and the
+            rank-2 route has no forecast at all (a route with an average always ranks
+            above one without).
+        runner_up_route_id:
+          type: string
+          nullable: true
+          description: The rank-2 route; null when there is only one route.
+        fastest_route_id:
+          type: string
+          description: The route with the shortest travel time.
+        extra_travel_time_s:
+          type: integer
+          minimum: 0
+          description: Recommended route's travel time minus the fastest route's,
+            in seconds; 0 when it is the fastest.
+      required:
+      - decided_by
+      - extra_travel_time_s
+      - fastest_route_id
+      - route_id
+      - runner_up_route_id
+      - runner_up_value
+      - status
+      - winner_value
+    RecommendationStatus:
+      enum:
+      - recommended
+      - provisional
+      - no_clear_route
+      type: string
+      description: |-
+        * `recommended` - Recommended
+        * `provisional` - Provisional
+        * `no_clear_route` - No clear route
+    RiskLevel:
+      enum:
+      - low
+      - moderate
+      - high
+      - severe
+      - no_travel
+      type: string
+      description: |-
+        * `low` - Low
+        * `moderate` - Moderate
+        * `high` - High
+        * `severe` - Severe
+        * `no_travel` - No travel
+    RouteOption:
+      type: object
+      properties:
+        id:
+          type: string
+          description: A, B or C, in the routing provider's order.
+        rank:
+          type: integer
+          maximum: 3
+          minimum: 1
+          description: 1 = best.
+        name:
+          type: string
+          nullable: true
+          description: e.g. Via Tulsa & St. Louis; null when no town names are available.
+        distance_miles:
+          type: number
+          format: double
+          description: Route length in miles.
+        travel_time_s:
+          type: integer
+          minimum: 0
+          description: Drive time in seconds (no rest breaks).
+        arrival_time:
+          type: string
+          format: date-time
+          description: Departure plus travel time, ISO 8601 UTC.
+        geometry:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+            maxItems: 2
+            minItems: 2
+          description: The route line as [lon, lat] pairs (5 decimals), simplified
+            to about 50 m and sent once. Every span boundary is a vertex; see Checkpoint.geometry_start.
+          minItems: 2
+        miles_by_level:
+          allOf:
+          - $ref: '#/components/schemas/MilesByLevel'
+          description: Miles at each level; the six values sum to distance_miles within
+            rounding.
+        average_risk:
+          type: number
+          format: double
+          nullable: true
+          description: Distance-weighted mean of the numeric levels (0 low to 4 no_travel)
+            over miles with a forecast, 2 decimals; null when no mile has a forecast.
+        checkpoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/Checkpoint'
+          description: Mile 0, every checkpoint interval, and the destination.
+        hourly:
+          type: array
+          items:
+            $ref: '#/components/schemas/TruckHour'
+          description: 'Exactly 49 entries: the truck h hours after departure, index
+            = h.'
+      required:
+      - arrival_time
+      - average_risk
+      - checkpoints
+      - distance_miles
+      - geometry
+      - hourly
+      - id
+      - miles_by_level
+      - name
+      - rank
+      - travel_time_s
+    RoutePlan:
+      type: object
+      properties:
+        departure_time:
+          type: string
+          format: date-time
+          description: The requested departure, ISO 8601 UTC.
+        load_weight_lb:
+          type: integer
+          description: The requested load, in pounds.
+        checkpoint_interval_miles:
+          allOf:
+          - $ref: '#/components/schemas/CheckpointInterval'
+          description: |-
+            The requested checkpoint interval, miles.
+
+            * `10` - 10 miles
+            * `25` - 25 miles
+            * `50` - 50 miles
+        recommendation:
+          allOf:
+          - $ref: '#/components/schemas/Recommendation'
+          description: The verdict.
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/RouteOption'
+          description: 1 to 3 routes in the routing provider's order (A, B, C).
+        heatmap:
+          allOf:
+          - $ref: '#/components/schemas/Heatmap'
+          description: Corridor risk for slider hours 0-48.
+        attributions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attribution'
+          description: Data-source credits to show under the map.
+      required:
+      - attributions
+      - checkpoint_interval_miles
+      - departure_time
+      - heatmap
+      - load_weight_lb
+      - recommendation
+      - routes
+    RoutePlanRequest:
+      type: object
+      properties:
+        origin:
+          allOf:
+          - $ref: '#/components/schemas/LatLonRequest'
+          description: Start of the trip.
+        destination:
+          allOf:
+          - $ref: '#/components/schemas/LatLonRequest'
+          description: End of the trip; at least 1 mile from the origin.
+        departure_time:
+          type: string
+          format: date-time
+          description: Planned departure, ISO 8601 with an explicit UTC offset, e.g.
+            2026-12-14T12:00:00Z. A value without an offset is rejected. At most 15
+            minutes in the past and 14 days ahead.
+        load_weight_lb:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          description: Cargo weight in pounds, 1 to 1,000,000 (the load, not gross
+            vehicle weight).
+        checkpoint_interval_miles:
+          allOf:
+          - $ref: '#/components/schemas/CheckpointInterval'
+          description: |-
+            Miles between weather checkpoints: 10, 25 or 50.
+
+            * `10` - 10 miles
+            * `25` - 25 miles
+            * `50` - 50 miles
+      required:
+      - checkpoint_interval_miles
+      - departure_time
+      - destination
+      - load_weight_lb
+      - origin
+    TruckHour:
+      type: object
+      properties:
+        mile:
+          type: number
+          format: double
+          description: Where the truck is, in miles from the origin; distance_miles
+            once arrived.
+        lat:
+          type: number
+          format: double
+          description: Latitude of the truck; the destination once arrived.
+        lon:
+          type: number
+          format: double
+          description: Longitude of the truck; the destination once arrived.
+        arrived:
+          type: boolean
+          description: True once this hour is at or past travel time.
+        place:
+          allOf:
+          - $ref: '#/components/schemas/NearbyPlace'
+          nullable: true
+          description: Nearest known town; null if unknown.
+        checkpoint_index:
+          type: integer
+          minimum: 0
+          description: Index into checkpoints of the nearest checkpoint; the last
+            one once arrived.
+        weather:
+          allOf:
+          - $ref: '#/components/schemas/Weather'
+          nullable: true
+          description: Forecast at that nearest checkpoint for this hour; null = no
+            forecast.
+        risk_level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevel'
+          nullable: true
+          description: |-
+            Classified with the same rules and load as a checkpoint; null = no forecast.
+
+            * `low` - Low
+            * `moderate` - Moderate
+            * `high` - High
+            * `severe` - Severe
+            * `no_travel` - No travel
+        reason:
+          type: string
+          description: 'As for a checkpoint. When risk_level is null: ''Forecast unavailable''
+            if the forecast for the nearest checkpoint''s place could not be fetched;
+            ''No forecast published for this hour'' if that forecast has no value
+            for this hour, including hours past the forecast horizon.'
+      required:
+      - arrived
+      - checkpoint_index
+      - lat
+      - lon
+      - mile
+      - place
+      - reason
+      - risk_level
+      - weather
+    Weather:
+      type: object
+      properties:
+        wind_mph:
+          type: number
+          format: double
+          description: Sustained wind in mph; the value the wind level uses.
+        gust_mph:
+          type: number
+          format: double
+          nullable: true
+          description: Wind gusts in mph, shown as context only; null when unknown.
+        rain_in_hr:
+          type: number
+          format: double
+          description: Rain plus showers, inches per hour.
+        snow_in_hr:
+          type: number
+          format: double
+          description: Snowfall in inches of snow per hour (not liquid equivalent).
+        wind_level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevel'
+          description: |-
+            The wind's own band, before load rules.
+
+            * `low` - Low
+            * `moderate` - Moderate
+            * `high` - High
+            * `severe` - Severe
+            * `no_travel` - No travel
+        rain_level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevel'
+          description: |-
+            The rain's own band, before load rules.
+
+            * `low` - Low
+            * `moderate` - Moderate
+            * `high` - High
+            * `severe` - Severe
+            * `no_travel` - No travel
+        snow_level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevel'
+          description: |-
+            The snow's own band, before load rules.
+
+            * `low` - Low
+            * `moderate` - Moderate
+            * `high` - High
+            * `severe` - Severe
+            * `no_travel` - No travel
+      required:
+      - gust_mph
+      - rain_in_hr
+      - rain_level
+      - snow_in_hr
+      - snow_level
+      - wind_level
+      - wind_mph

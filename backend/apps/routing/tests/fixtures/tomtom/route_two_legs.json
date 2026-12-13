@@ -1,0 +1,51 @@
+{
+  "formatVersion": "0.0.12",
+  "routes": [
+    {
+      "summary": {
+        "lengthInMeters": 44500,
+        "travelTimeInSeconds": 1500,
+        "trafficDelayInSeconds": 0,
+        "trafficLengthInMeters": 0,
+        "departureTime": "2030-01-15T15:00:00+00:00",
+        "arrivalTime": "2030-01-15T15:25:00+00:00"
+      },
+      "legs": [
+        {
+          "summary": {
+            "lengthInMeters": 22250,
+            "travelTimeInSeconds": 750,
+            "departureTime": "2030-01-15T15:00:00+00:00",
+            "arrivalTime": "2030-01-15T15:12:30+00:00",
+            "originalWaypointIndexAtEndOfLeg": 1
+          },
+          "points": [
+            {"latitude": 32.70000, "longitude": -96.80000},
+            {"latitude": 32.80000, "longitude": -96.80000},
+            {"latitude": 32.90000, "longitude": -96.80000}
+          ]
+        },
+        {
+          "summary": {
+            "lengthInMeters": 22250,
+            "travelTimeInSeconds": 750,
+            "departureTime": "2030-01-15T15:12:30+00:00",
+            "arrivalTime": "2030-01-15T15:25:00+00:00"
+          },
+          "points": [
+            {"latitude": 32.90000, "longitude": -96.80000},
+            {"latitude": 33.00000, "longitude": -96.80000},
+            {"latitude": 33.10000, "longitude": -96.80000}
+          ]
+        }
+      ],
+      "sections": [
+        {"startPointIndex": 0, "endPointIndex": 5, "sectionType": "TRAVEL_MODE", "travelMode": "truck"}
+      ],
+      "progress": [
+        {"pointIndex": 0, "travelTimeInSeconds": 0},
+        {"pointIndex": 5, "travelTimeInSeconds": 1500}
+      ]
+    }
+  ]
+}

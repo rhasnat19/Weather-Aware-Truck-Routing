@@ -1,0 +1,92 @@
+{
+  "summary": {
+    "query": "dallas",
+    "queryType": "NON_NEAR",
+    "queryTime": 21,
+    "numResults": 5,
+    "offset": 0,
+    "totalResults": 5,
+    "fuzzyLevel": 1
+  },
+  "results": [
+    {
+      "type": "Geography",
+      "id": "invented-id-1",
+      "score": 9.5,
+      "entityType": "Municipality",
+      "address": {
+        "municipality": "Dallas",
+        "countrySubdivision": "TX",
+        "countrySubdivisionName": "Texas",
+        "countryCode": "US",
+        "country": "United States",
+        "countryCodeISO3": "USA",
+        "freeformAddress": "Dallas, TX"
+      },
+      "position": {"lat": 32.7767, "lon": -96.797},
+      "viewport": {
+        "topLeftPoint": {"lat": 33.0, "lon": -97.0},
+        "btmRightPoint": {"lat": 32.6, "lon": -96.5}
+      }
+    },
+    {
+      "type": "Point Address",
+      "id": "invented-id-2",
+      "score": 8.1,
+      "address": {
+        "streetNumber": "100",
+        "streetName": "Main Street",
+        "municipality": "Dallas",
+        "countrySubdivision": "TX",
+        "postalCode": "75000",
+        "countryCode": "US",
+        "country": "United States",
+        "countryCodeISO3": "USA",
+        "freeformAddress": "100 Main Street, Dallas, TX 75000"
+      },
+      "position": {"lat": 32.7801, "lon": -96.8011}
+    },
+    {
+      "type": "Geography",
+      "id": "invented-id-3",
+      "score": 7.0,
+      "entityType": "Municipality",
+      "address": {
+        "municipality": "Dallas",
+        "countrySubdivision": "TX",
+        "countryCode": "US",
+        "country": "United States",
+        "freeformAddress": "Dallas, TX"
+      },
+      "position": {"lat": 32.78, "lon": -96.8}
+    },
+    {
+      "type": "Geography",
+      "id": "invented-id-4",
+      "score": 6.2,
+      "entityType": "Municipality",
+      "address": {
+        "municipality": "Dallas",
+        "countrySubdivision": "GA",
+        "countryCode": "US",
+        "country": "United States",
+        "freeformAddress": "Dallas, GA"
+      },
+      "position": {"lat": 33.9237, "lon": -84.8408}
+    },
+    {
+      "type": "Geography",
+      "id": "invented-id-5",
+      "score": 5.9,
+      "entityType": "Municipality",
+      "address": {
+        "municipality": "Dallas Center",
+        "countrySubdivision": "IA",
+        "countryCode": "US",
+        "country": "United States",
+        "freeformAddress": "Dallas Center, IA"
+      },
+      "position": {"lat": 41.6844, "lon": -93.9613}
+    }
+  ]
+}

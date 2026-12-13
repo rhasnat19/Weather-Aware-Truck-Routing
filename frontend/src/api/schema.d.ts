@@ -20,13 +20,459 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/places/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggest places matching the typed text */
+        get: operations["search_places"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routes/plan/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan up to three truck routes and rank them by weather risk */
+        post: operations["plan_routes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Attribution: {
+            /** @description Credit text to show under the map. */
+            label: string;
+            /**
+             * Format: uri
+             * @description Link for the credit.
+             */
+            url: string;
+        };
+        Checkpoint: {
+            /**
+             * Format: double
+             * @description Distance from the origin along the route, in miles.
+             */
+            mile: number;
+            /**
+             * Format: double
+             * @description Latitude in decimal degrees (WGS84), 5 decimals.
+             */
+            lat: number;
+            /**
+             * Format: double
+             * @description Longitude in decimal degrees (WGS84), 5 decimals.
+             */
+            lon: number;
+            /**
+             * Format: date-time
+             * @description Departure plus the routing provider's drive time to this point (no rest breaks), ISO 8601 UTC.
+             */
+            eta: string;
+            /** @description Nearest known town; null if unknown. */
+            place: components["schemas"]["NearbyPlace"] | null;
+            /**
+             * Format: double
+             * @description Start of the stretch this checkpoint stands for (halfway back to the previous checkpoint), in miles. Spans tile [0, distance_miles] with no gap or overlap.
+             */
+            span_start_mile: number;
+            /**
+             * Format: double
+             * @description End of the stretch (halfway on to the next checkpoint), in miles.
+             */
+            span_end_mile: number;
+            /** @description Inclusive index into the route's geometry where the stretch starts; 0 for the first checkpoint, and equal to the previous checkpoint's geometry_end. geometry.slice(geometry_start, geometry_end + 1) is the stretch's line. */
+            geometry_start: number;
+            /** @description Inclusive index into the route's geometry where the stretch ends; len(geometry) - 1 for the last checkpoint. Every stretch has at least two points. */
+            geometry_end: number;
+            /** @description Forecast for the hour the truck arrives; null = no forecast. */
+            weather: components["schemas"]["Weather"] | null;
+            /**
+             * @description Worst of wind, rain and snow, then the load rules; null = no forecast.
+             *
+             *     * `low` - Low
+             *     * `moderate` - Moderate
+             *     * `high` - High
+             *     * `severe` - Severe
+             *     * `no_travel` - No travel
+             */
+            risk_level: components["schemas"]["RiskLevel"] | null;
+            /** @description One display sentence for the level, e.g. Wind in High band. */
+            reason: string;
+        };
+        /**
+         * @description * `10` - 10 miles
+         *     * `25` - 25 miles
+         *     * `50` - 50 miles
+         * @enum {integer}
+         */
+        CheckpointInterval: 10 | 25 | 50;
+        /**
+         * @description * `no_travel_miles` - No travel miles
+         *     * `severe_miles` - Severe miles
+         *     * `high_miles` - High miles
+         *     * `average_risk` - Average risk
+         *     * `travel_time` - Travel time
+         *     * `provider_order` - Provider order
+         * @enum {string}
+         */
+        DecidedBy: "no_travel_miles" | "severe_miles" | "high_miles" | "average_risk" | "travel_time" | "provider_order";
+        Error: {
+            /** @description Stable error code. From this API: validation_error, no_route_found, trip_too_long, throttled, provider_bad_response, provider_unavailable, routing_timeout, server_error. From Django and Django REST framework: bad_request, not_found, method_not_allowed, not_acceptable, unsupported_media_type, parse_error. */
+            code: string;
+            /** @description Fixed text for the code. Never carries a provider reply, exception text or URL. */
+            message: string;
+            /** @description Dotted field path to its messages, e.g. origin.lat; non_field_errors for cross-field checks. Always present; {} unless code is validation_error. */
+            fields: {
+                [key: string]: string[];
+            };
+        };
         Health: {
             status: string;
             version: string;
+        };
+        HeatCell: {
+            /**
+             * Format: double
+             * @description Cell centre latitude on the lattice, 5 decimals.
+             */
+            lat: number;
+            /**
+             * Format: double
+             * @description Cell centre longitude on the lattice, 5 decimals.
+             */
+            lon: number;
+            /**
+             * Format: double
+             * @description Weight in (0, 1]: 1 within 30 miles of a route, falling towards 50 miles.
+             */
+            fade: number;
+            /** @description One entry per slider hour 0-48: 0 low, 1 moderate, 2 high, 3 severe, 4 no_travel, already classified for the planned load; null = no forecast. */
+            levels: (number | null)[];
+        };
+        Heatmap: {
+            /** @description One past the last slider hour for which any cell has a level; 0 if none has. From that hour on no cell has a forecast, either because the hour is past the forecast horizon or because the cell forecasts could not be fetched. Earlier hours can still have cells with a null level. */
+            available_hours: number;
+            /**
+             * Format: double
+             * @description Lattice step in degrees: 0.25, 0.5, 0.75 or 1.0.
+             */
+            cell_spacing_deg: number;
+            /** @description Corridor cells, at most 150. */
+            cells: components["schemas"]["HeatCell"][];
+        };
+        LatLonRequest: {
+            /**
+             * Format: double
+             * @description Latitude in decimal degrees (WGS84), -90 to 90.
+             */
+            lat: number;
+            /**
+             * Format: double
+             * @description Longitude in decimal degrees (WGS84), -180 to 180.
+             */
+            lon: number;
+        };
+        MilesByLevel: {
+            /**
+             * Format: double
+             * @description Miles at Low, rounded to 0.1; a stretch that exists reports at least 0.1.
+             */
+            low: number;
+            /**
+             * Format: double
+             * @description Miles at Moderate, rounded to 0.1; a stretch that exists reports at least 0.1.
+             */
+            moderate: number;
+            /**
+             * Format: double
+             * @description Miles at High, rounded to 0.1; a stretch that exists reports at least 0.1.
+             */
+            high: number;
+            /**
+             * Format: double
+             * @description Miles at Severe, rounded to 0.1; a stretch that exists reports at least 0.1.
+             */
+            severe: number;
+            /**
+             * Format: double
+             * @description Miles at No Travel, rounded to 0.1; a stretch that exists reports at least 0.1.
+             */
+            no_travel: number;
+            /**
+             * Format: double
+             * @description Miles with no forecast, rounded to 0.1; a stretch that exists reports at least 0.1.
+             */
+            unknown: number;
+        };
+        NearbyPlace: {
+            /** @description Nearest known town, e.g. Springfield, IL. */
+            name: string;
+            /**
+             * Format: double
+             * @description Straight-line distance to that town, in miles.
+             */
+            distance_miles: number;
+        };
+        PlaceSearchResults: {
+            /** @description At most 5 suggestions, best first. */
+            results: components["schemas"]["PlaceSuggestion"][];
+        };
+        PlaceSuggestion: {
+            /** @description Display label, e.g. Dallas, TX, United States. */
+            label: string;
+            /**
+             * Format: double
+             * @description Latitude in decimal degrees (WGS84), 5 decimals.
+             */
+            lat: number;
+            /**
+             * Format: double
+             * @description Longitude in decimal degrees (WGS84), 5 decimals.
+             */
+            lon: number;
+        };
+        Recommendation: {
+            /** @description The rank-1 route. */
+            route_id: string;
+            /**
+             * @description no_clear_route when the best route still has No Travel miles; else provisional when it has miles with no forecast; else recommended.
+             *
+             *     * `recommended` - Recommended
+             *     * `provisional` - Provisional
+             *     * `no_clear_route` - No clear route
+             */
+            status: components["schemas"]["RecommendationStatus"];
+            /**
+             * @description First ranking criterion on which the top two routes differ; null when there is only one route.
+             *
+             *     * `no_travel_miles` - No travel miles
+             *     * `severe_miles` - Severe miles
+             *     * `high_miles` - High miles
+             *     * `average_risk` - Average risk
+             *     * `travel_time` - Travel time
+             *     * `provider_order` - Provider order
+             */
+            decided_by: components["schemas"]["DecidedBy"] | null;
+            /**
+             * Format: double
+             * @description The rank-1 route's value on decided_by: miles for *_miles, the 0-4 average for average_risk, seconds for travel_time, 1-based position for provider_order. Null only when there is one route.
+             */
+            winner_value: number | null;
+            /**
+             * Format: double
+             * @description The rank-2 route's value on decided_by, in the same units. Null when there is one route, or when decided_by is average_risk and the rank-2 route has no forecast at all (a route with an average always ranks above one without).
+             */
+            runner_up_value: number | null;
+            /** @description The rank-2 route; null when there is only one route. */
+            runner_up_route_id: string | null;
+            /** @description The route with the shortest travel time. */
+            fastest_route_id: string;
+            /** @description Recommended route's travel time minus the fastest route's, in seconds; 0 when it is the fastest. */
+            extra_travel_time_s: number;
+        };
+        /**
+         * @description * `recommended` - Recommended
+         *     * `provisional` - Provisional
+         *     * `no_clear_route` - No clear route
+         * @enum {string}
+         */
+        RecommendationStatus: "recommended" | "provisional" | "no_clear_route";
+        /**
+         * @description * `low` - Low
+         *     * `moderate` - Moderate
+         *     * `high` - High
+         *     * `severe` - Severe
+         *     * `no_travel` - No travel
+         * @enum {string}
+         */
+        RiskLevel: "low" | "moderate" | "high" | "severe" | "no_travel";
+        RouteOption: {
+            /** @description A, B or C, in the routing provider's order. */
+            id: string;
+            /** @description 1 = best. */
+            rank: number;
+            /** @description e.g. Via Tulsa & St. Louis; null when no town names are available. */
+            name: string | null;
+            /**
+             * Format: double
+             * @description Route length in miles.
+             */
+            distance_miles: number;
+            /** @description Drive time in seconds (no rest breaks). */
+            travel_time_s: number;
+            /**
+             * Format: date-time
+             * @description Departure plus travel time, ISO 8601 UTC.
+             */
+            arrival_time: string;
+            /** @description The route line as [lon, lat] pairs (5 decimals), simplified to about 50 m and sent once. Every span boundary is a vertex; see Checkpoint.geometry_start. */
+            geometry: number[][];
+            /** @description Miles at each level; the six values sum to distance_miles within rounding. */
+            miles_by_level: components["schemas"]["MilesByLevel"];
+            /**
+             * Format: double
+             * @description Distance-weighted mean of the numeric levels (0 low to 4 no_travel) over miles with a forecast, 2 decimals; null when no mile has a forecast.
+             */
+            average_risk: number | null;
+            /** @description Mile 0, every checkpoint interval, and the destination. */
+            checkpoints: components["schemas"]["Checkpoint"][];
+            /** @description Exactly 49 entries: the truck h hours after departure, index = h. */
+            hourly: components["schemas"]["TruckHour"][];
+        };
+        RoutePlan: {
+            /**
+             * Format: date-time
+             * @description The requested departure, ISO 8601 UTC.
+             */
+            departure_time: string;
+            /** @description The requested load, in pounds. */
+            load_weight_lb: number;
+            /**
+             * @description The requested checkpoint interval, miles.
+             *
+             *     * `10` - 10 miles
+             *     * `25` - 25 miles
+             *     * `50` - 50 miles
+             */
+            checkpoint_interval_miles: components["schemas"]["CheckpointInterval"];
+            /** @description The verdict. */
+            recommendation: components["schemas"]["Recommendation"];
+            /** @description 1 to 3 routes in the routing provider's order (A, B, C). */
+            routes: components["schemas"]["RouteOption"][];
+            /** @description Corridor risk for slider hours 0-48. */
+            heatmap: components["schemas"]["Heatmap"];
+            /** @description Data-source credits to show under the map. */
+            attributions: components["schemas"]["Attribution"][];
+        };
+        RoutePlanRequest: {
+            /** @description Start of the trip. */
+            origin: components["schemas"]["LatLonRequest"];
+            /** @description End of the trip; at least 1 mile from the origin. */
+            destination: components["schemas"]["LatLonRequest"];
+            /**
+             * Format: date-time
+             * @description Planned departure, ISO 8601 with an explicit UTC offset, e.g. 2026-12-14T12:00:00Z. A value without an offset is rejected. At most 15 minutes in the past and 14 days ahead.
+             */
+            departure_time: string;
+            /** @description Cargo weight in pounds, 1 to 1,000,000 (the load, not gross vehicle weight). */
+            load_weight_lb: number;
+            /**
+             * @description Miles between weather checkpoints: 10, 25 or 50.
+             *
+             *     * `10` - 10 miles
+             *     * `25` - 25 miles
+             *     * `50` - 50 miles
+             */
+            checkpoint_interval_miles: components["schemas"]["CheckpointInterval"];
+        };
+        TruckHour: {
+            /**
+             * Format: double
+             * @description Where the truck is, in miles from the origin; distance_miles once arrived.
+             */
+            mile: number;
+            /**
+             * Format: double
+             * @description Latitude of the truck; the destination once arrived.
+             */
+            lat: number;
+            /**
+             * Format: double
+             * @description Longitude of the truck; the destination once arrived.
+             */
+            lon: number;
+            /** @description True once this hour is at or past travel time. */
+            arrived: boolean;
+            /** @description Nearest known town; null if unknown. */
+            place: components["schemas"]["NearbyPlace"] | null;
+            /** @description Index into checkpoints of the nearest checkpoint; the last one once arrived. */
+            checkpoint_index: number;
+            /** @description Forecast at that nearest checkpoint for this hour; null = no forecast. */
+            weather: components["schemas"]["Weather"] | null;
+            /**
+             * @description Classified with the same rules and load as a checkpoint; null = no forecast.
+             *
+             *     * `low` - Low
+             *     * `moderate` - Moderate
+             *     * `high` - High
+             *     * `severe` - Severe
+             *     * `no_travel` - No travel
+             */
+            risk_level: components["schemas"]["RiskLevel"] | null;
+            /** @description As for a checkpoint. When risk_level is null: 'Forecast unavailable' if the forecast for the nearest checkpoint's place could not be fetched; 'No forecast published for this hour' if that forecast has no value for this hour, including hours past the forecast horizon. */
+            reason: string;
+        };
+        Weather: {
+            /**
+             * Format: double
+             * @description Sustained wind in mph; the value the wind level uses.
+             */
+            wind_mph: number;
+            /**
+             * Format: double
+             * @description Wind gusts in mph, shown as context only; null when unknown.
+             */
+            gust_mph: number | null;
+            /**
+             * Format: double
+             * @description Rain plus showers, inches per hour.
+             */
+            rain_in_hr: number;
+            /**
+             * Format: double
+             * @description Snowfall in inches of snow per hour (not liquid equivalent).
+             */
+            snow_in_hr: number;
+            /**
+             * @description The wind's own band, before load rules.
+             *
+             *     * `low` - Low
+             *     * `moderate` - Moderate
+             *     * `high` - High
+             *     * `severe` - Severe
+             *     * `no_travel` - No travel
+             */
+            wind_level: components["schemas"]["RiskLevel"];
+            /**
+             * @description The rain's own band, before load rules.
+             *
+             *     * `low` - Low
+             *     * `moderate` - Moderate
+             *     * `high` - High
+             *     * `severe` - Severe
+             *     * `no_travel` - No travel
+             */
+            rain_level: components["schemas"]["RiskLevel"];
+            /**
+             * @description The snow's own band, before load rules.
+             *
+             *     * `low` - Low
+             *     * `moderate` - Moderate
+             *     * `high` - High
+             *     * `severe` - Severe
+             *     * `no_travel` - No travel
+             */
+            snow_level: components["schemas"]["RiskLevel"];
         };
     };
     responses: never;
@@ -52,6 +498,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    search_places: {
+        parameters: {
+            query: {
+                /** @description Place name or address, 3 to 80 characters after trimming; no control characters. Searches the US, Canada and Mexico. */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceSearchResults"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    plan_routes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutePlanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutePlan"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
