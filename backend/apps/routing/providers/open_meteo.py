@@ -9,7 +9,6 @@ from datetime import UTC, datetime, timedelta
 from datetime import time as clock_time
 
 import httpx
-from django.conf import settings
 from django.utils import timezone
 
 from apps.routing.domain.geometry import LatLon
@@ -36,6 +35,7 @@ logger = logging.getLogger(__name__)
 
 PROVIDER = "open-meteo"
 OPERATION = "forecast"
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 OPEN_METEO_ATTRIBUTION = Attribution(
     label="Weather data by Open-Meteo.com (CC BY 4.0)", url="https://open-meteo.com/"
 )
@@ -109,7 +109,7 @@ class OpenMeteoForecast:
         asked = (last - start) // HOUR + 1
         reply = fetch_json(
             self._client.get(),
-            settings.OPEN_METEO_FORECAST_URL,
+            FORECAST_URL,
             params=forecast_params(places, start, last),
             provider=PROVIDER,
             operation=OPERATION,

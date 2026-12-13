@@ -1,5 +1,4 @@
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import environ
 from django.core.exceptions import ImproperlyConfigured
@@ -158,37 +157,6 @@ PROVIDER_READ_TIMEOUT_S = 10.0
 ROUTE_PLAN_BUDGET_S = 20.0
 # Forecasts per snapped place and day window; each key is jittered by up to 3 minutes.
 WEATHER_CACHE_TTL_S = 30 * 60
-# Open-Meteo forecasts; a relay keeps a shared outbound address from tripping its per-IP limit.
-OPEN_METEO_FORECAST_URL: str = (
-    env.str("OPEN_METEO_FORECAST_URL", default="").strip()
-    or "https://api.open-meteo.com/v1/forecast"
-)
-
-
-def _is_plain_https_url(value: str) -> bool:
-    try:
-        parts = urlsplit(value)
-        port = parts.port
-    except ValueError:
-        return False
-    # urlsplit drops tabs and newlines and takes "x?" or "@x" as empty parts; httpx would not.
-    return (
-        parts.scheme == "https"
-        and bool(parts.hostname)
-        and port != 0
-        and "@" not in parts.netloc
-        and "?" not in value
-        and "#" not in value
-        and value.isprintable()
-        and " " not in value
-    )
-
-
-# The message never quotes the value: user-info in it could be a credential.
-if not _is_plain_https_url(OPEN_METEO_FORECAST_URL):
-    raise ImproperlyConfigured(
-        "OPEN_METEO_FORECAST_URL must be https with a host and no user-info, query or fragment."
-    )
 
 LOGGING = {
     "version": 1,
