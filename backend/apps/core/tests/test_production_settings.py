@@ -23,7 +23,7 @@ PRODUCTION_ENV = {
     "API_NUM_PROXIES": "1",
     "DJANGO_LOG_LEVEL": "WARNING",
 }
-# A full 40-character commit id, as Render gives it; its first seven characters are the short id.
+# A full 40-character commit id, as Vercel gives it; its first seven characters are the short id.
 DEPLOYED_COMMIT = "abc1234" + "0" * 33
 
 
@@ -110,13 +110,13 @@ def test_the_default_throttle_rates() -> None:
     ("overrides", "version"),
     [
         (
-            {"APP_VERSION": "release-2026-12", "RENDER_GIT_COMMIT": DEPLOYED_COMMIT},
+            {"APP_VERSION": "release-2026-12", "VERCEL_GIT_COMMIT_SHA": DEPLOYED_COMMIT},
             "release-2026-12",
         ),
-        ({"RENDER_GIT_COMMIT": DEPLOYED_COMMIT}, "abc1234"),
-        ({"APP_VERSION": "", "RENDER_GIT_COMMIT": DEPLOYED_COMMIT}, "abc1234"),
+        ({"VERCEL_GIT_COMMIT_SHA": DEPLOYED_COMMIT}, "abc1234"),
+        ({"APP_VERSION": "", "VERCEL_GIT_COMMIT_SHA": DEPLOYED_COMMIT}, "abc1234"),
         ({}, "dev"),
-        ({"APP_VERSION": "", "RENDER_GIT_COMMIT": ""}, "dev"),
+        ({"APP_VERSION": "", "VERCEL_GIT_COMMIT_SHA": ""}, "dev"),
     ],
     ids=["explicit-whole", "deployed-commit-short", "empty-explicit", "neither", "both-empty"],
 )

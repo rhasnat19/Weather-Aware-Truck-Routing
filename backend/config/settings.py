@@ -16,9 +16,9 @@ DEBUG = env.bool("DJANGO_DEBUG", default=False)
 PRODUCTION = env.bool("DJANGO_PRODUCTION", default=False)
 SECRET_KEY = env.str("DJANGO_SECRET_KEY", default="django-insecure-local-dev-only")
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
-# Render gives the full commit id; the status chip shows the short form.
+# Vercel gives the full commit id; the status chip shows the short form.
 APP_VERSION: str = (
-    env.str("APP_VERSION", default="") or env.str("RENDER_GIT_COMMIT", default="")[:7] or "dev"
+    env.str("APP_VERSION", default="") or env.str("VERCEL_GIT_COMMIT_SHA", default="")[:7] or "dev"
 )
 
 INSTALLED_APPS = [
@@ -153,7 +153,7 @@ TOMTOM_API_KEY = env.str("TOMTOM_API_KEY", default="")
 # Outbound HTTP limits in seconds; routing reads for up to the 15 s call cap instead.
 PROVIDER_CONNECT_TIMEOUT_S = 3.0
 PROVIDER_READ_TIMEOUT_S = 10.0
-# One outbound budget per plan, well under gunicorn's 30 s worker timeout.
+# One outbound budget per plan, well under the host's request time limit.
 ROUTE_PLAN_BUDGET_S = 20.0
 # Forecasts per snapped place and day window; each key is jittered by up to 3 minutes.
 WEATHER_CACHE_TTL_S = 30 * 60
@@ -164,7 +164,6 @@ LOGGING = {
     "formatters": {
         "standard": {
             "class": "apps.core.logging.RedactingFormatter",
-            # Several gunicorn workers share one stream, so each line names its process.
             "format": "%(asctime)s %(levelname)s %(name)s pid=%(process)d %(message)s",
         },
     },
