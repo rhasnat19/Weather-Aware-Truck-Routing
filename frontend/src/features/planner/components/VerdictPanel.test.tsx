@@ -350,7 +350,10 @@ describe('VerdictPanel', () => {
     expect(screen.getByRole('group', { name: 'Extra drive time' })).toHaveTextContent(
       `Extra drive time${label}vs Route ${rec.fastest_route_id}, the fastest`,
     )
-    const card = screen.getByRole('button', { name: new RegExp(`\\bRoute ${rec.route_id}\\b`) })
+    const card = screen.getByRole('button', {
+      name: new RegExp(`\\bRoute ${rec.route_id}\\b`),
+      pressed: true,
+    })
     expect(within(card).getByText(label)).toBeVisible()
     expect(document.body).not.toHaveTextContent(/(^|\D)0 min/)
   })

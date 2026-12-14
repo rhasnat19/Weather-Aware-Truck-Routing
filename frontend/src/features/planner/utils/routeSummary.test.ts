@@ -6,6 +6,7 @@ import {
   extraDriveTime,
   fewRoutesNote,
   riskSummary,
+  riskyMiles,
   stripRuns,
   timeVsFastest,
 } from './routeSummary'
@@ -93,6 +94,73 @@ describe('riskSummary', () => {
       riskSummary({ low: 192.6, moderate: 50, high: 0, severe: 12.5, no_travel: 0, unknown: 62.5 }),
     ).toBe(
       'Risk along the route: Low 192.6 mi, Moderate 50 mi, Severe 12.5 mi, No forecast 62.5 mi',
+    )
+  })
+})
+
+describe('riskyMiles', () => {
+  const calm = { low: 200, moderate: 70.5, high: 0, severe: 0, no_travel: 0, unknown: 0 }
+  const blind = { low: 0, moderate: 0, high: 0, severe: 0, no_travel: 0, unknown: 270 }
+
+  it.each([
+    ['one level', { ...calm, high: 25 }, ['High 25 mi'], 'Miles above Moderate: High 25 mi'],
+    [
+      'all three, Severe then High then No Travel',
+      { ...calm, high: 150, severe: 100, no_travel: 200 },
+      ['Severe 100 mi', 'High 150 mi', 'No Travel 200 mi'],
+      'Miles above Moderate: Severe 100 mi, High 150 mi, No Travel 200 mi',
+    ],
+    [
+      'the levels that occur, in that order',
+      { ...calm, severe: 12.5, no_travel: 3 },
+      ['Severe 12.5 mi', 'No Travel 3 mi'],
+      'Miles above Moderate: Severe 12.5 mi, No Travel 3 mi',
+    ],
+    [
+      'the smallest stretch the API reports',
+      { ...calm, high: 0.1 },
+      ['High 0.1 mi'],
+      'Miles above Moderate: High 0.1 mi',
+    ],
+    [
+      'the levels that occur even when some miles have no forecast',
+      { ...calm, high: 25, unknown: 12 },
+      ['High 25 mi'],
+      'Miles above Moderate: High 25 mi',
+    ],
+  ])('lists %s', (_case, miles, pills, summary) => {
+    const risky = riskyMiles(miles)
+
+    expect(risky.kind).toBe('levels')
+    expect(risky.kind === 'levels' && risky.levels.map((level) => level.text)).toEqual(pills)
+    expect(risky.summary).toBe(summary)
+  })
+
+  it.each([
+    ['every mile has a forecast', calm, 'clear', 'No miles above Moderate'],
+    [
+      'some miles have no forecast yet',
+      { ...calm, unknown: 12 },
+      'clearInForecast',
+      'No miles above Moderate in the forecast',
+    ],
+    ['no mile has a forecast', blind, 'noForecast', null],
+  ])(
+    'claims nothing above Moderate only as far as the forecast goes: %s',
+    (_case, miles, kind, summary) => {
+      const risky = riskyMiles(miles)
+
+      expect(risky.kind).toBe(kind)
+      expect(risky.summary).toBe(summary)
+    },
+  )
+
+  it('colours each level with its own fill', () => {
+    const risky = riskyMiles({ ...calm, high: 1, severe: 1, no_travel: 1 })
+    if (risky.kind !== 'levels') throw new Error('Expected the three levels')
+
+    expect(risky.levels.map((level) => level.fill)).toEqual(
+      (['severe', 'high', 'no_travel'] as const).map((level) => riskDisplay(level).fill),
     )
   })
 })

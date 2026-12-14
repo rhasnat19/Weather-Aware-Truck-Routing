@@ -1,7 +1,13 @@
 import type { components } from '../../../api/schema'
 import { assertNever } from '../../../utils/assertNever'
 import { formatDuration, formatMiles } from '../../../utils/format'
-import { NO_FORECAST, RISK_LEVELS, riskDisplay } from '../../../utils/riskDisplay'
+import {
+  NO_FORECAST,
+  RISK_LEVELS,
+  RISKY_LEVELS,
+  riskDisplay,
+  type RiskLevel,
+} from '../../../utils/riskDisplay'
 
 type RoutePlan = components['schemas']['RoutePlan']
 type RouteOption = components['schemas']['RouteOption']
@@ -82,6 +88,35 @@ export function riskSummary(miles: MilesByLevel): string {
   )
   if (miles.unknown > 0) parts.push(`${NO_FORECAST.label} ${formatMiles(miles.unknown)}`)
   return `Risk along the route: ${parts.join(', ')}`
+}
+
+export interface RiskyLevelMiles {
+  level: RiskLevel
+  text: string // `High 25 mi`
+  fill: string
+}
+
+// Unknown miles are never called calm: clearInForecast qualifies the claim, noForecast makes none.
+export type RiskyMiles =
+  | { kind: 'levels'; levels: RiskyLevelMiles[]; summary: string }
+  | { kind: 'clear' | 'clearInForecast'; summary: string }
+  | { kind: 'noForecast'; summary: null }
+
+/** The Severe, High and No Travel miles a route has, in the cards' order, and a sentence for screen readers. */
+export function riskyMiles(miles: MilesByLevel): RiskyMiles {
+  const levels = RISKY_LEVELS.filter((level) => miles[level] > 0).map((level) => {
+    const display = riskDisplay(level)
+    return { level, text: `${display.label} ${formatMiles(miles[level])}`, fill: display.fill }
+  })
+  if (levels.length > 0) {
+    const summary = `Miles above Moderate: ${levels.map((level) => level.text).join(', ')}`
+    return { kind: 'levels', levels, summary }
+  }
+  if (RISK_LEVELS.every((level) => miles[level] === 0)) return { kind: 'noForecast', summary: null }
+  if (miles.unknown > 0) {
+    return { kind: 'clearInForecast', summary: 'No miles above Moderate in the forecast' }
+  }
+  return { kind: 'clear', summary: 'No miles above Moderate' }
 }
 
 export interface StripRun {
