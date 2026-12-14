@@ -35,7 +35,7 @@ from apps.routing.domain.risk import RiskLevel
 MIN_TRIP_MILES = 1.0
 MAX_DEPARTURE_PAST = timedelta(minutes=15)
 MAX_DEPARTURE_AHEAD = timedelta(days=14)
-MAX_LOAD_WEIGHT_LB = 1_000_000
+MAX_LOAD_WEIGHT_LB = 80_000
 MIN_QUERY_LENGTH = 3
 MAX_QUERY_LENGTH = 80
 
@@ -156,7 +156,17 @@ class RoutePlanRequestSerializer(serializers.Serializer[object]):
     load_weight_lb = serializers.IntegerField(
         min_value=1,
         max_value=MAX_LOAD_WEIGHT_LB,
-        help_text="Cargo weight in pounds, 1 to 1,000,000 (the load, not gross vehicle weight).",
+        error_messages={
+            "max_value": (
+                f"Over the {MAX_LOAD_WEIGHT_LB:,} lb federal gross limit. Heavier loads need a "
+                "state oversize permit, which this app does not plan."
+            )
+        },
+        help_text=(
+            f"Cargo weight in pounds, 1 to {MAX_LOAD_WEIGHT_LB:,} (the load, not gross vehicle "
+            f"weight). The ceiling is the {MAX_LOAD_WEIGHT_LB:,} lb federal gross vehicle limit "
+            "applied to the load alone; a heavier load is refused."
+        ),
     )
     checkpoint_interval_miles = serializers.ChoiceField(
         choices=CHECKPOINT_INTERVAL_CHOICES,

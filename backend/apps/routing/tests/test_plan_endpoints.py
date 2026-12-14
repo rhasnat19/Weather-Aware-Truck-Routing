@@ -166,14 +166,14 @@ def test_plan_passes_the_validated_request_to_the_router(fakes: Fakes) -> None:
 
     post_plan(
         departure_time=departure.astimezone(timezone.get_fixed_timezone(-360)).isoformat(),
-        load_weight_lb=1_000_000,
+        load_weight_lb=80_000,
         checkpoint_interval_miles=50,
     )
 
     call = fakes.routing.calls[0]
     assert (call.origin, call.destination) == (CHICAGO, ST_LOUIS)
     assert call.departure == departure
-    assert call.gross_weight_lb == 1_035_000
+    assert call.gross_weight_lb == 115_000
 
 
 @pytest.mark.parametrize(
@@ -324,11 +324,11 @@ def test_plans_over_the_route_plan_rate_are_throttled(
     ("field", "value"),
     [
         ("load_weight_lb", 0),
-        ("load_weight_lb", 1_000_001),
+        ("load_weight_lb", 80_001),
         ("checkpoint_interval_miles", 15),
         ("origin", {"lat": 91, "lon": 0}),
     ],
-    ids=["load-zero", "load-over-ceiling", "interval-15", "latitude-91"],
+    ids=["load-zero", "load-over-80000-lb", "interval-15", "latitude-91"],
 )
 def test_out_of_bounds_requests_never_reach_a_provider(
     fakes: Fakes, field: str, value: object
@@ -338,3 +338,19 @@ def test_out_of_bounds_requests_never_reach_a_provider(
     assert status == 400
     assert body["code"] == "validation_error"
     assert fakes.routing.calls == []
+
+
+def test_a_load_over_80000_lb_answers_the_federal_limit_message(fakes: Fakes) -> None:
+    status, body = post_plan(load_weight_lb=80_001)
+
+    assert status == 400
+    assert body == {
+        "code": "validation_error",
+        "message": "Some fields need attention.",
+        "fields": {
+            "load_weight_lb": [
+                "Over the 80,000 lb federal gross limit. Heavier loads need a state oversize "
+                "permit, which this app does not plan."
+            ]
+        },
+    }

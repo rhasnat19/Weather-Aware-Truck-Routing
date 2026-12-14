@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { jsonResponse, stubApi } from '../../../test/fetchStub'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import type { Trip } from '../../../utils/trip'
+import { OVER_GROSS_LIMIT_MESSAGE } from '../utils/tripDraft'
 import { TripForm } from './TripForm'
 
 const dallas = { label: 'Dallas, TX, United States', lat: 32.77663, lon: -96.79699 }
@@ -75,11 +76,31 @@ describe('TripForm', () => {
 
     await user.type(load, '42000.5')
     await user.tab()
-    expect(load).toHaveAccessibleDescription('Enter a whole number of pounds from 1 to 1,000,000.')
+    expect(load).toHaveAccessibleDescription('Enter a whole number of pounds from 1 to 80,000.')
 
     await user.clear(load)
     await user.type(load, '42,000')
     expect(load).not.toHaveAccessibleDescription()
+  })
+
+  it('refuses a load over the 80,000 lb gross limit and does not submit', async () => {
+    stubPlaces()
+    const onSubmit = vi.fn()
+    const { user } = renderWithProviders(
+      <TripForm initialTrip={null} serverErrors={null} onSubmit={onSubmit} />,
+    )
+    const load = screen.getByRole('textbox', { name: 'Load weight (lb)' })
+
+    await pickPlace(user, 'From', 'Dal', dallas.label)
+    await pickPlace(user, 'To', 'Chi', chicago.label)
+    await user.type(load, '250,000')
+    await user.tab()
+    expect(load).toHaveAccessibleDescription(OVER_GROSS_LIMIT_MESSAGE)
+
+    await user.click(screen.getByRole('button', { name: /Find my safest route/ }))
+    expect(load).toHaveAccessibleDescription(OVER_GROSS_LIMIT_MESSAGE)
+    expect(load).toHaveFocus()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('asks for a pick when a place is typed but not chosen from the list', async () => {
@@ -157,7 +178,7 @@ describe('TripForm', () => {
       <TripForm
         initialTrip={null}
         serverErrors={{
-          load_weight_lb: ['Ensure this value is less than or equal to 1000000.'],
+          load_weight_lb: [OVER_GROSS_LIMIT_MESSAGE],
           non_field_errors: ['The two places are less than 1 mile apart.'],
         }}
         onSubmit={vi.fn()}
@@ -165,7 +186,7 @@ describe('TripForm', () => {
     )
 
     expect(screen.getByRole('textbox', { name: 'Load weight (lb)' })).toHaveAccessibleDescription(
-      'Ensure this value is less than or equal to 1000000.',
+      OVER_GROSS_LIMIT_MESSAGE,
     )
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The two places are less than 1 mile apart.',

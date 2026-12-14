@@ -18,8 +18,10 @@ export const TRIP_FIELDS = ['origin', 'destination', 'departure', 'load', 'inter
 export type TripField = (typeof TRIP_FIELDS)[number]
 export type FormErrors = Partial<Record<TripField | 'form', string>>
 
-export const MAX_LOAD_LB = 1_000_000
 // These mirror the API's bounds; the API stays the authority.
+export const MAX_LOAD_LB = 80_000
+export const OVER_GROSS_LIMIT_MESSAGE =
+  'Over the 80,000 lb federal gross limit. Heavier loads need a state oversize permit, which this app does not plan.'
 const PAST_GRACE_MS = 15 * 60_000
 const MAX_AHEAD_MS = 14 * 24 * 60 * 60_000
 
@@ -52,12 +54,16 @@ export function departureBounds(now: Date): { min: string; max: string } {
   }
 }
 
-/** A whole number of pounds from 1 to 1,000,000 (commas allowed), else null. */
-export function parseLoad(value: string): number | null {
+/** Any whole number of pounds (commas allowed), before the range check, else null. */
+function wholePounds(value: string): number | null {
   const digits = value.replace(/[,\s]/g, '')
-  if (!/^\d+$/.test(digits)) return null
-  const pounds = Number(digits)
-  return pounds >= 1 && pounds <= MAX_LOAD_LB ? pounds : null
+  return /^\d+$/.test(digits) ? Number(digits) : null
+}
+
+/** A whole number of pounds from 1 to 80,000 (commas allowed), else null. */
+export function parseLoad(value: string): number | null {
+  const pounds = wholePounds(value)
+  return pounds !== null && pounds >= 1 && pounds <= MAX_LOAD_LB ? pounds : null
 }
 
 export function samePlace(a: PlaceSuggestion, b: PlaceSuggestion): boolean {
@@ -89,11 +95,14 @@ export function validateField(field: TripField, draft: TripDraft, now: Date): st
       }
       return undefined
     }
-    case 'load':
+    case 'load': {
       if (draft.load.trim() === '') return 'Enter the load weight in pounds.'
+      const pounds = wholePounds(draft.load)
+      if (pounds !== null && pounds > MAX_LOAD_LB) return OVER_GROSS_LIMIT_MESSAGE
       return parseLoad(draft.load) === null
-        ? 'Enter a whole number of pounds from 1 to 1,000,000.'
+        ? 'Enter a whole number of pounds from 1 to 80,000.'
         : undefined
+    }
     case 'interval':
       return undefined
     default:

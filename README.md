@@ -76,7 +76,8 @@ The brief leaves some points open. These are the readings the app uses.
 - The brief's load rules name 45–54 mph and 35–44 mph. They are applied to the whole Severe and High wind bands (45 to under 55, 35 to under 45), so 54.5 mph with a 35,000 lb load is No Travel.
 - Rain is rain plus showers. Snow is inches of snow per hour, not liquid equivalent.
 - The load rules use the entered load only. The router is sent a gross weight of that load plus a 35,000 lb empty tractor-trailer, 13 ft 6 in high, 8 ft 6 in wide and 73 ft long.
-- Load must be above 0 lb. The 1,000,000 lb ceiling only bounds the input; it is not a legal limit.
+- Load must be above 0 lb and at most 80,000 lb, the federal gross vehicle weight limit on the Interstate System (23 CFR 658.17(b)). A heavier load is refused because it needs a state permit, which the app does not plan.
+- The router is sent the load plus the 35,000 lb empty truck, so a load over 45,000 lb still makes a gross weight above the 80,000 lb limit. That figure is an input ceiling, not a full legal check.
 
 **Time**
 

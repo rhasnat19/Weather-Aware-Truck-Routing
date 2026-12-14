@@ -3,6 +3,7 @@ import type { UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { healthOptions } from './features/health/api/health'
+import { OVER_GROSS_LIMIT_MESSAGE } from './features/trip/utils/tripDraft'
 import { planRecommended } from './test/fixtures/planRecommended'
 import { apiErrorResponse, jsonResponse, stubApi } from './test/fetchStub'
 import { FakeMap, resetMapLibreMock } from './test/maplibreMock'
@@ -111,7 +112,7 @@ describe('App', () => {
   })
 
   it('shows the API’s field errors beside the form fields after "Edit trip"', async () => {
-    const message = 'Ensure this value is less than or equal to 1000000.'
+    const message = OVER_GROSS_LIMIT_MESSAGE
     stubBackend({
       plan: () =>
         apiErrorResponse(400, 'validation_error', { fields: { load_weight_lb: [message] } }),

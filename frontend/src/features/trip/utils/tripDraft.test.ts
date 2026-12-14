@@ -3,6 +3,7 @@ import { toLocalInputValue } from '../../../utils/localInputValue'
 import {
   formErrorsFromApi,
   initialDraft,
+  OVER_GROSS_LIMIT_MESSAGE,
   parseLoad,
   toTrip,
   validateDraft,
@@ -38,13 +39,37 @@ describe('trip draft', () => {
     })
   })
 
-  it('accepts whole pounds from 1 to 1,000,000, with or without commas', () => {
+  it('accepts whole pounds from 1 to 80,000, with or without commas', () => {
+    expect(parseLoad('1')).toBe(1)
     expect(parseLoad('42,000')).toBe(42000)
-    expect(parseLoad(' 1000000 ')).toBe(1_000_000)
+    expect(parseLoad(' 80000 ')).toBe(80_000)
+    expect(parseLoad('80,000')).toBe(80_000)
     expect(parseLoad('0')).toBeNull()
-    expect(parseLoad('1000001')).toBeNull()
+    expect(parseLoad('80001')).toBeNull()
     expect(parseLoad('42000.5')).toBeNull()
     expect(parseLoad('-5')).toBeNull()
+  })
+
+  it('uses the API’s wording for a load over the federal gross limit', () => {
+    expect(OVER_GROSS_LIMIT_MESSAGE).toBe(
+      'Over the 80,000 lb federal gross limit. Heavier loads need a state oversize permit, which this app does not plan.',
+    )
+  })
+
+  it.each([
+    ['', 'Enter the load weight in pounds.'],
+    ['   ', 'Enter the load weight in pounds.'],
+    ['80001', OVER_GROSS_LIMIT_MESSAGE],
+    ['250,000', OVER_GROSS_LIMIT_MESSAGE],
+    ['1000000', OVER_GROSS_LIMIT_MESSAGE],
+    ['abc', 'Enter a whole number of pounds from 1 to 80,000.'],
+    ['0', 'Enter a whole number of pounds from 1 to 80,000.'],
+    ['42000.5', 'Enter a whole number of pounds from 1 to 80,000.'],
+    ['-5', 'Enter a whole number of pounds from 1 to 80,000.'],
+    ['1', undefined],
+    ['80,000', undefined],
+  ])('checks a load of %j', (load, message) => {
+    expect(validateField('load', draft({ load }), now)).toBe(message)
   })
 
   it('requires picked places that differ', () => {

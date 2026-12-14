@@ -67,8 +67,8 @@ def test_origin_coordinate_bounds(field: str, value: object, valid: bool) -> Non
         (0, False),
         (1, True),
         (40_000, True),
-        (1_000_000, True),
-        (1_000_001, False),
+        (80_000, True),
+        (80_001, False),
         (-1, False),
         (1.5, False),
         ("heavy", False),
@@ -80,6 +80,24 @@ def test_load_weight_bounds(value: object, valid: bool) -> None:
     errors = plan_errors(plan_body(load_weight_lb=value))
 
     assert ("load_weight_lb" not in errors) is valid
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        (0, "Ensure this value is greater than or equal to 1."),
+        (
+            80_001,
+            "Over the 80,000 lb federal gross limit. Heavier loads need a state oversize "
+            "permit, which this app does not plan.",
+        ),
+    ],
+    ids=["below-1-lb", "over-80000-lb"],
+)
+def test_load_weight_bound_messages(value: int, message: str) -> None:
+    errors = plan_errors(plan_body(load_weight_lb=value))
+
+    assert errors["load_weight_lb"] == [message]
 
 
 @pytest.mark.parametrize(

@@ -657,10 +657,11 @@ components:
             minutes in the past and 14 days ahead.
         load_weight_lb:
           type: integer
-          maximum: 1000000
+          maximum: 80000
           minimum: 1
-          description: Cargo weight in pounds, 1 to 1,000,000 (the load, not gross
-            vehicle weight).
+          description: Cargo weight in pounds, 1 to 80,000 (the load, not gross vehicle
+            weight). The ceiling is the 80,000 lb federal gross vehicle limit applied
+            to the load alone; a heavier load is refused.
         checkpoint_interval_miles:
           allOf:
           - $ref: '#/components/schemas/CheckpointInterval'

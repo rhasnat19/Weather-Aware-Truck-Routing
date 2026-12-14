@@ -374,7 +374,7 @@ export interface components {
              * @description Planned departure, ISO 8601 with an explicit UTC offset, e.g. 2026-12-14T12:00:00Z. A value without an offset is rejected. At most 15 minutes in the past and 14 days ahead.
              */
             departure_time: string;
-            /** @description Cargo weight in pounds, 1 to 1,000,000 (the load, not gross vehicle weight). */
+            /** @description Cargo weight in pounds, 1 to 80,000 (the load, not gross vehicle weight). The ceiling is the 80,000 lb federal gross vehicle limit applied to the load alone; a heavier load is refused. */
             load_weight_lb: number;
             /**
              * @description Miles between weather checkpoints: 10, 25 or 50.
