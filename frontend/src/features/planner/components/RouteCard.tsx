@@ -23,6 +23,7 @@ import {
   type RiskyMiles,
   type RouteBadgeKind,
 } from '../utils/routeSummary'
+import { BADGE_COLOURS } from '../utils/badgeColours'
 import { dotted } from '../utils/textParts'
 import { AverageRiskInfo, INFO_BUTTON_INSET, INFO_BUTTON_SIZE } from './AverageRiskInfo'
 import { BadgeIcon } from './BadgeIcon'
@@ -42,17 +43,6 @@ export interface RouteCardProps {
 const NO_TRAVEL = riskDisplay('no_travel')
 const LOW = riskDisplay('low')
 
-const BADGE_COLOURS = {
-  best: { bgcolor: 'primary.main', color: 'primary.contrastText', borderColor: 'primary.main' },
-  leastExposure: {
-    bgcolor: 'transparent',
-    color: 'verdict.warningAccent',
-    borderColor: 'verdict.warningBorder',
-  },
-  avoid: { bgcolor: NO_TRAVEL.fill, color: NO_TRAVEL.onFill, borderColor: NO_TRAVEL.fill },
-  choice: { bgcolor: 'transparent', color: 'text.label', borderColor: 'outline.dashed' },
-} satisfies Record<RouteBadgeKind, { bgcolor: string; color: string; borderColor: string }>
-
 const BADGE_ICON: Record<RouteBadgeKind, 'check' | 'warning' | null> = {
   best: 'check',
   leastExposure: 'warning',
@@ -68,7 +58,7 @@ const ROW_GAP = 0.75
 const VALUE_GAP = 0.25
 const TAP_TARGET = 44
 
-const cardSx = {
+const cardSx: SxProps<Theme> = (theme) => ({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'stretch',
@@ -85,6 +75,10 @@ const cardSx = {
   border: 1,
   borderColor: 'surface.border',
   borderRadius: 1.6,
+  // Colours only: the border width and padding swap together, so the card never shifts.
+  transition: theme.transitions.create(['border-color', 'background-color'], {
+    duration: theme.transitions.duration.shortest,
+  }),
   '@media (hover: hover)': { '&:hover': { borderColor: 'outline.dashed' } },
   '&[aria-pressed="true"]': {
     py: PAD_Y - 0.125,
@@ -93,7 +87,7 @@ const cardSx = {
     border: 2,
     borderColor: 'primary.main',
   },
-} as const
+})
 
 // Outside the button (no buttons in buttons), over the room the risk row leaves; its icon meets the content edge.
 const infoSx: SxProps<Theme> = (theme) => {

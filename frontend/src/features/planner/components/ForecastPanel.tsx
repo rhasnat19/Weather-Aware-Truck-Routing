@@ -6,7 +6,7 @@ import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import FocusTrap from '@mui/material/Unstable_TrapFocus'
-import { alpha, type Theme } from '@mui/material/styles'
+import { alpha, keyframes, type Theme } from '@mui/material/styles'
 import type { components } from '../../../api/schema'
 import { formatDateTime } from '../../../utils/format'
 import type { RenderRouteMap } from '../../../utils/mapSlot'
@@ -37,6 +37,21 @@ const PANEL_BREAKPOINT_PX = 760
 // The map keeps the design's 600 × 620 shape; in the panel it is capped so the slider stays in view.
 const regionSx = { gap: 2, '--map-max': '100%', '& > *': { flexShrink: 0 } }
 
+// Transform only, so the map's size is final from the first frame and needs no extra resize.
+const slideFromRight = keyframes`
+  from {
+    transform: translateX(100%);
+  }
+`
+const slideFromBottom = keyframes`
+  from {
+    transform: translateY(100%);
+  }
+`
+
+const slide = (theme: Theme, name: typeof slideFromRight) =>
+  `${name} ${theme.transitions.duration.short}ms ${theme.transitions.easing.easeOut}`
+
 const expandedRegionSx = (theme: Theme) => ({
   position: 'fixed',
   top: 0,
@@ -51,6 +66,7 @@ const expandedRegionSx = (theme: Theme) => ({
   borderLeft: 1,
   borderColor: 'surface.border',
   boxShadow: `-24px 0 60px ${theme.vars.palette.map.shadow}`,
+  animation: slide(theme, slideFromRight),
   '--map-max': 'min(100%, calc((100vh - 256px) * 0.968))',
   [theme.breakpoints.down(PANEL_BREAKPOINT_PX)]: {
     top: 'auto',
@@ -63,6 +79,7 @@ const expandedRegionSx = (theme: Theme) => ({
     borderLeft: 0,
     borderRadius: '18px 18px 0 0',
     boxShadow: `0 -20px 50px ${theme.vars.palette.map.shadow}`,
+    animation: slide(theme, slideFromBottom),
     // A floor keeps the map usable on short phones; the sheet scrolls for the rest.
     '--map-max': 'min(100%, max(260px, calc((66vh - 236px) * 0.968)))',
   },

@@ -76,6 +76,7 @@ function comparisonOf(recommendation: Recommendation): Comparison | null {
 }
 
 export interface VerdictFigure {
+  slot: 'comparison' | 'extraTime' | 'arrives' // stable across re-plans, unlike the label
   label: string
   value: string
   sub: readonly TextPart[]
@@ -191,16 +192,19 @@ function figures(
   const extraTime: VerdictFigure =
     extra.kind === 'fastest'
       ? {
+          slot: 'extraTime',
           label: 'Extra drive time',
           value: 'None',
           sub: [comparison === null ? 'The only route found' : 'Also the fastest route'],
         }
       : {
+          slot: 'extraTime',
           label: 'Extra drive time',
           value: extraLabel(extra),
           sub: [`vs Route ${recommendation.fastest_route_id}, the fastest`],
         }
   const arrives: VerdictFigure = {
+    slot: 'arrives',
     label: 'Arrives',
     value: formatTime(route.arrival_time),
     sub: dotted([
@@ -211,6 +215,7 @@ function figures(
   }
   if (comparison === null) return [extraTime, arrives]
   const decidedBy: VerdictFigure = {
+    slot: 'comparison',
     label: comparison.criterion.label,
     value: comparison.winner ?? NO_FORECAST.label,
     sub: [

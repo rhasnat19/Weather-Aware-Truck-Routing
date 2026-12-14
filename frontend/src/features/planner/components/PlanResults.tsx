@@ -2,6 +2,7 @@ import Box from '@mui/material/Box'
 import Stack from '@mui/material/Stack'
 import type { components } from '../../../api/schema'
 import type { RenderRouteMap } from '../../../utils/mapSlot'
+import { STAGGER_MS, enter } from '../../../utils/motion'
 import { CheckpointTable } from './CheckpointTable'
 import { ForecastPanel } from './ForecastPanel'
 import { RouteList } from './RouteList'
@@ -21,7 +22,7 @@ export interface PlanResultsProps {
   renderMap: RenderRouteMap
 }
 
-/** The four regions of a plan, laid out as drawn: verdict, routes beside the forecast, checkpoints. */
+/** The four regions of a plan, laid out as drawn; they fade up in turn on mount, so a re-plan never replays it. */
 export function PlanResults({
   plan,
   replanning,
@@ -35,10 +36,10 @@ export function PlanResults({
     <Stack sx={{ gap: 3.5 }}>
       <VerdictPanel plan={plan} driverName={driverName} />
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 3.5, alignItems: 'flex-start' }}>
-        <Box sx={{ flex: '1 1 330px', minWidth: 0 }}>
+        <Box sx={{ flex: '1 1 330px', minWidth: 0, ...enter({ delayMs: STAGGER_MS }) }}>
           <RouteList plan={plan} selectedRouteId={selectedRoute.id} onSelectRoute={onSelectRoute} />
         </Box>
-        <Box sx={{ flex: '999 1 640px', minWidth: 0 }}>
+        <Box sx={{ flex: '999 1 640px', minWidth: 0, ...enter({ delayMs: 2 * STAGGER_MS }) }}>
           <ForecastPanel
             plan={plan}
             selectedRouteId={selectedRoute.id}
@@ -49,7 +50,9 @@ export function PlanResults({
           />
         </Box>
       </Box>
-      <CheckpointTable route={selectedRoute} intervalMiles={plan.checkpoint_interval_miles} />
+      <Box sx={enter({ delayMs: 3 * STAGGER_MS })}>
+        <CheckpointTable route={selectedRoute} intervalMiles={plan.checkpoint_interval_miles} />
+      </Box>
     </Stack>
   )
 }

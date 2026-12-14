@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type {} from '@mui/material/themeCssVarsAugmentation'
-import { createTheme } from '@mui/material/styles'
+import { alpha, createTheme } from '@mui/material/styles'
 import { autocompleteClasses } from '@mui/material/Autocomplete'
 import { buttonClasses } from '@mui/material/Button'
 import { formHelperTextClasses } from '@mui/material/FormHelperText'
@@ -63,6 +63,8 @@ interface MapTokens {
 }
 
 interface VerdictTokens {
+  recommendedBg: string
+  recommendedGlow: string
   provisionalBorder: string
   warningBg: string
   warningBorder: string
@@ -220,6 +222,8 @@ export const theme = createTheme({
       truckCab: '#0E6B4A',
     },
     verdict: {
+      recommendedBg: `linear-gradient(135deg, ${alpha(ink.accent, 0.14)} 0%, ${surface.main} 62%)`,
+      recommendedGlow: alpha(ink.accent, 0.3),
       provisionalBorder: ink.disabled,
       warningBg: '#1B1426',
       warningBorder: risk.no_travel.fill,
@@ -296,6 +300,8 @@ export const theme = createTheme({
         '@media (prefers-reduced-motion: reduce)': {
           '*, *::before, *::after': {
             animationDuration: '0.01ms !important',
+            // A staggered entrance would otherwise sit hidden for its delay, then pop in.
+            animationDelay: '0s !important',
             animationIterationCount: '1 !important',
             transitionDuration: '0.01ms !important',
             scrollBehavior: 'auto !important',

@@ -109,6 +109,22 @@ function region() {
   return screen.getByRole('region')
 }
 
+/** The chip around a status label: the label text sits in the chip's own element. */
+function badge(label: string): HTMLElement {
+  const chip = screen.getByText(label).parentElement
+  if (!chip) throw new Error(`No chip holds "${label}"`)
+  return chip
+}
+
+/** The decorative ring that sweeps out once when a verdict arrives. */
+function highlight(): HTMLElement {
+  return within(region()).getByTestId('verdict-highlight')
+}
+
+function withRecommendation(plan: RoutePlan, change: Partial<Recommendation>): RoutePlan {
+  return { ...plan, recommendation: { ...plan.recommendation, ...change } }
+}
+
 describe('VerdictPanel', () => {
   it('names the recommended route and explains the deciding criterion and the drive time', () => {
     const rec = planRecommended.recommendation
@@ -459,5 +475,119 @@ describe('VerdictPanel', () => {
     expect(within(section).getByRole('heading', { level: 1 })).toHaveTextContent(
       'Hold on, Jordan. No route is clear.',
     )
+  })
+
+  it('labels a recommended verdict with a filled chip and a tick, as on the route card', () => {
+    const rec = planRecommended.recommendation
+    renderWithProviders(
+      <>
+        <VerdictPanel plan={planRecommended} driverName="" />
+        <RouteList plan={planRecommended} selectedRouteId={rec.route_id} onSelectRoute={() => {}} />
+      </>,
+    )
+
+    const chip = badge('Recommended route')
+    expect(within(chip).getByTestId('badge-check')).toBeInTheDocument()
+    expect(within(chip).queryByTestId('badge-warning')).not.toBeInTheDocument()
+    expect(chip).toHaveStyle({ borderStyle: 'solid' })
+    const cardChip = getComputedStyle(badge('Recommended'))
+    const verdictChip = getComputedStyle(chip)
+    expect(verdictChip.backgroundColor).not.toBe('')
+    expect(verdictChip.backgroundColor).toBe(cardChip.backgroundColor)
+    expect(verdictChip.color).toBe(cardChip.color)
+  })
+
+  it('labels a provisional verdict with a dashed chip and no tick', () => {
+    renderVerdict(planProvisional)
+
+    const chip = badge('Provisional recommendation')
+    expect(chip).toHaveStyle({ borderStyle: 'dashed' })
+    expect(within(chip).queryByTestId('badge-check')).not.toBeInTheDocument()
+    expect(within(chip).queryByTestId('badge-warning')).not.toBeInTheDocument()
+    expect(region()).toHaveStyle({ borderStyle: 'dashed' })
+  })
+
+  it('labels a weather warning with a chip and the warning icon', () => {
+    renderVerdict(planNoClearRoute)
+
+    const chip = badge('Weather warning')
+    expect(within(chip).getByTestId('badge-warning')).toBeInTheDocument()
+    expect(within(chip).queryByTestId('badge-check')).not.toBeInTheDocument()
+    expect(chip).toHaveStyle({ borderStyle: 'solid' })
+    expect(region()).toHaveStyle({ borderStyle: 'solid' })
+  })
+
+  it.each([
+    ['recommended', planRecommended],
+    ['provisional', planProvisional],
+    ['no clear route', planNoClearRoute],
+  ] as const)('keeps the arrival highlight out of the accessibility tree (%s)', (_status, plan) => {
+    renderVerdict(plan)
+
+    expect(highlight()).toHaveAttribute('aria-hidden', 'true')
+    expect(highlight()).toBeEmptyDOMElement()
+  })
+
+  it('replays the highlight when the route, the status or the deciding rule changes, keeping the panel', () => {
+    const rec = planRecommended.recommendation
+    const changes: RoutePlan[] = [
+      withRecommendation(planRecommended, { route_id: 'A', runner_up_route_id: 'B' }),
+      withRecommendation(planRecommended, {
+        route_id: 'A',
+        runner_up_route_id: 'B',
+        status: 'provisional',
+      }),
+      withRecommendation(planRecommended, {
+        route_id: 'A',
+        runner_up_route_id: 'B',
+        status: 'provisional',
+        decided_by: 'high_miles',
+      }),
+    ]
+    expect(rec.route_id).not.toBe('A')
+    const { rerender } = renderVerdict(planRecommended)
+    const section = region()
+
+    for (const plan of changes) {
+      const before = highlight()
+      rerender(<VerdictPanel plan={plan} driverName="Jordan Rivera" />)
+
+      expect(highlight()).not.toBe(before)
+      expect(region()).toBe(section)
+    }
+  })
+
+  it('updates the comparison card in place when the deciding rule changes, so only the highlight replays', () => {
+    const { rerender } = renderVerdict(planRecommended)
+    const before = within(region()).getAllByRole('group')
+
+    rerender(
+      <VerdictPanel
+        plan={withRecommendation(planRecommended, { decided_by: 'high_miles' })}
+        driverName="Jordan Rivera"
+      />,
+    )
+
+    const after = within(region()).getAllByRole('group')
+    expect(after[0]).toHaveAccessibleName('High miles')
+    after.forEach((card, index) => expect(card).toBe(before[index]))
+  })
+
+  it('keeps the highlight as it is when a new plan brings the same recommendation', () => {
+    const { rerender } = renderVerdict(planRecommended)
+    const before = highlight()
+
+    rerender(
+      <VerdictPanel
+        plan={{
+          ...planRecommended,
+          load_weight_lb: 38_000,
+          recommendation: { ...planRecommended.recommendation },
+        }}
+        driverName="Jordan Rivera"
+      />,
+    )
+
+    expect(highlight()).toBe(before)
   })
 })

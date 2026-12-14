@@ -14,7 +14,7 @@ const stroke = {
 /** The route chip's tick and warning marks from the design, in currentColor. */
 export function BadgeIcon({ kind }: BadgeIconProps) {
   return (
-    <SvgIcon viewBox="0 0 14 14" fontSize="inherit">
+    <SvgIcon viewBox="0 0 14 14" fontSize="inherit" data-testid={`badge-${kind}`}>
       {kind === 'check' ? (
         <path d="M2.5 7.5l3 3 6-7" {...stroke} strokeWidth={2.2} />
       ) : (
